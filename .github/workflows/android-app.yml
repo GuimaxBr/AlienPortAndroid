@@ -34,6 +34,11 @@ jobs:
       - name: Install Android packages
         run: |
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Test BSP and VPK parsers
+        run: |
+          mkdir -p build/parser-tests
+          javac -d build/parser-tests android-app/app/src/main/java/br/guimax/alienport/SourceFiles.java tests/java/SourceFilesTest.java
+          java -cp build/parser-tests SourceFilesTest
       - name: Build debug APK
         run: gradle -p android-app --no-daemon :app:assembleDebug
       - name: Verify APK native libraries
