@@ -36,7 +36,8 @@ jobs:
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
           "$SDKMANAGER" --version
       - name: Android NDK
-        run: "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "ndk;27.2.12479018"
+        run: |
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "ndk;27.2.12479018"
       - name: Android cross compilation
         run: |
           NDK="$ANDROID_HOME/ndk/27.2.12479018"
