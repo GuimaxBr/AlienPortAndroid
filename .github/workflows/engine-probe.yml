@@ -1,0 +1,37 @@
+name: Engine module probe
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  loader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host build and tests
+        run: |
+          cmake -S engine-probe -B build/engine -G Ninja
+          cmake --build build/engine
+          ctest --test-dir build/engine --output-on-failure
+      - name: Static ELF inspection
+        run: python3 tools/check_engine.py build/engine --readelf readelf
+      - name: Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - name: Android cross compilation
+        run: |
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          cmake -S engine-probe -B build/engine-android -G Ninja -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static
+          cmake --build build/engine-android
+          python3 tools/check_engine.py build/engine-android --readelf "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" > build/engine-android/inspection.json
+          python3 -c 'import json; r=json.load(open("build/engine-android/inspection.json"))["libraries"]; assert len(r)==2 and all(x.get("aarch64") and x.get("elf64") and not x.get("inspection_errors") for x in r); assert sum(x["create_interface_export"] for x in r)==1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-probe-arm64-not-game
+          path: |
+            build/engine-android/engine_probe
+            build/engine-android/libfixture.so
+            build/engine-android/libno_factory.so
+            build/engine-android/inspection.json
