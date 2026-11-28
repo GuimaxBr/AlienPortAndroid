@@ -40,6 +40,28 @@ public final class MainActivity extends Activity {
             intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
             startActivityForResult(intent, 41);
         });
+        Button original = new Button(this);
+        original.setText("Abrir mapa original incluído");
+        try (java.io.InputStream ignored = getAssets().open("original_map.bsp")) {
+            original.setEnabled(true);
+        } catch (java.io.IOException e) {
+            original.setEnabled(false);
+            original.setText("Sem mapa incluído — compilação pública");
+        }
+        layout.addView(original);
+        original.setOnClickListener(v -> {
+            report.setText("Lendo mapa original...");
+            io.execute(() -> {
+                try (java.io.InputStream in = getAssets().open("original_map.bsp");
+                     java.io.InputStream info = getAssets().open("original_map.txt")) {
+                    String name = new String(SourceFiles.read(info), java.nio.charset.StandardCharsets.UTF_8);
+                    float[] edges = SourceFiles.bspEdges(SourceFiles.read(in));
+                    runOnUiThread(() -> showMap(edges, name));
+                } catch (Exception e) {
+                    runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) report.setText("Falha: " + e.getMessage()); });
+                }
+            });
+        });
         ScrollView scroll = new ScrollView(this);
         scroll.addView(layout, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(scroll);
@@ -57,17 +79,7 @@ public final class MainActivity extends Activity {
                 byte[] bytes = SourceFiles.read(in);
                 if (bytes.length >= 4 && bytes[0] == 'V' && bytes[1] == 'B' && bytes[2] == 'S' && bytes[3] == 'P') {
                     float[] edges = SourceFiles.bspEdges(bytes);
-                    runOnUiThread(() -> {
-                        if (isDestroyed() || isFinishing()) return;
-                        removeMap();
-                        android.app.ActivityManager am = (android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
-                        if (am.getDeviceConfigurationInfo().reqGlEsVersion < 0x30000) {
-                            report.setText("BSP válido; OpenGL ES 3 indisponível"); return;
-                        }
-                        report.setText("BSP: " + edges.length/6 + " arestas. Arraste para girar.");
-                        map = new MapView(this, edges);
-                        layout.addView(map, new LinearLayout.LayoutParams(-1, (int)(360*getResources().getDisplayMetrics().density)));
-                    });
+                    runOnUiThread(() -> showMap(edges, "Arquivo selecionado"));
                 } else {
                     String info = SourceFiles.vpkIndex(bytes);
                     runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) { removeMap(); report.setText(info); } });
@@ -76,6 +88,17 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) report.setText("Falha: " + e.getMessage()); });
             }
         });
+    }
+    private void showMap(float[] edges, String name) {
+        if (isDestroyed() || isFinishing()) return;
+        removeMap();
+        android.app.ActivityManager am = (android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+        if (am.getDeviceConfigurationInfo().reqGlEsVersion < 0x30000) {
+            report.setText("BSP válido; OpenGL ES 3 indisponível"); return;
+        }
+        report.setText(name + "\nBSP: " + edges.length/6 + " arestas. Arraste para girar.");
+        map = new MapView(this, edges);
+        layout.addView(map, new LinearLayout.LayoutParams(-1, (int)(360*getResources().getDisplayMetrics().density)));
     }
     private void removeMap() {
         if (map != null) { map.onPause(); layout.removeView(map); map = null; }
