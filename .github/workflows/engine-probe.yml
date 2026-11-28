@@ -18,8 +18,25 @@ jobs:
           ctest --test-dir build/engine --output-on-failure
       - name: Static ELF inspection
         run: python3 tools/check_engine.py build/engine --readelf readelf
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Verify Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          SDKMANAGER="$(command -v sdkmanager)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          "$SDKMANAGER" --version
       - name: Android NDK
-        run: sdkmanager "ndk;27.2.12479018"
+        run: "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "ndk;27.2.12479018"
       - name: Android cross compilation
         run: |
           NDK="$ANDROID_HOME/ndk/27.2.12479018"
