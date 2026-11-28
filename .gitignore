@@ -7,3 +7,8 @@ __pycache__/
 *.dll
 *.lib
 upstream/
+
+# Local original game content; never commit
+.private-assets/
+android-app/.gradle/
+android-app/app/.cxx/
