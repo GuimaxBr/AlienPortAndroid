@@ -13,9 +13,12 @@ import java.io.File;
 public final class MainActivity extends Activity {
     private static native String runProbe(String path, String version);
     private TextView report;
+    private LinearLayout layout;
+    private MapView map;
+    private final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout layout = new LinearLayout(this);
+        layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(32, 64, 32, 32);
         TextView title = new TextView(this);
@@ -28,12 +31,58 @@ public final class MainActivity extends Activity {
         report = new TextView(this);
         report.setTextIsSelectable(true);
         layout.addView(report);
+        Button open = new Button(this);
+        open.setText("Abrir BSP ou VPK");
+        layout.addView(open);
+        open.setOnClickListener(v -> {
+            android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+            intent.setType("*/*");
+            intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            startActivityForResult(intent, 41);
+        });
         ScrollView scroll = new ScrollView(this);
         scroll.addView(layout, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(scroll);
         button.setOnClickListener(v -> test());
         test();
     }
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != 41 || result != RESULT_OK || data == null || data.getData() == null) return;
+        android.net.Uri uri = data.getData();
+        report.setText("Lendo arquivo...");
+        io.execute(() -> {
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException("Arquivo indisponível");
+                byte[] bytes = SourceFiles.read(in);
+                if (bytes.length >= 4 && bytes[0] == 'V' && bytes[1] == 'B' && bytes[2] == 'S' && bytes[3] == 'P') {
+                    float[] edges = SourceFiles.bspEdges(bytes);
+                    runOnUiThread(() -> {
+                        if (isDestroyed() || isFinishing()) return;
+                        removeMap();
+                        android.app.ActivityManager am = (android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+                        if (am.getDeviceConfigurationInfo().reqGlEsVersion < 0x30000) {
+                            report.setText("BSP válido; OpenGL ES 3 indisponível"); return;
+                        }
+                        report.setText("BSP: " + edges.length/6 + " arestas. Arraste para girar.");
+                        map = new MapView(this, edges);
+                        layout.addView(map, new LinearLayout.LayoutParams(-1, (int)(360*getResources().getDisplayMetrics().density)));
+                    });
+                } else {
+                    String info = SourceFiles.vpkIndex(bytes);
+                    runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) { removeMap(); report.setText(info); } });
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> { if (!isDestroyed() && !isFinishing()) report.setText("Falha: " + e.getMessage()); });
+            }
+        });
+    }
+    private void removeMap() {
+        if (map != null) { map.onPause(); layout.removeView(map); map = null; }
+    }
+    @Override protected void onPause() { if (map != null) map.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (map != null) map.onResume(); }
+    @Override protected void onDestroy() { removeMap(); io.shutdownNow(); super.onDestroy(); }
     private void test() {
         try {
             System.loadLibrary("alien_diagnostics");
