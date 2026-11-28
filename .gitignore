@@ -1,0 +1,9 @@
+build/
+audit.json
+__pycache__/
+*.pyc
+*.apk
+*.so
+*.dll
+*.lib
+upstream/
