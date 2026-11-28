@@ -17,3 +17,6 @@ Veja [plano técnico](docs/PORTING.md) e [ferramenta de auditoria](tools/audit_s
 https://github.com/ReactiveDrop/reactivedrop_public_src
 
 O README upstream informa que a licença do Alien Swarm SDK não foi explicitamente especificada pela Valve. Não redistribuímos código, assets ou binários upstream neste repositório enquanto os direitos não forem esclarecidos. Não usar em servidores ranqueados nem contornar anticheat.
+
+## APK com mapa original (uso local)
+Veja [guia de compilação pessoal](docs/PERSONAL-APK.md). A CI pública não incorpora arquivos do jogo.
