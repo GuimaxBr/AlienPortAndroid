@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(alien_port_probe LANGUAGES CXX)
+if(NOT ANDROID OR NOT ANDROID_ABI STREQUAL "arm64-v8a")
+  message(FATAL_ERROR "Use Android NDK with ANDROID_ABI=arm64-v8a")
+endif()
+add_library(alien_port_probe SHARED probe.cpp)
+target_compile_features(alien_port_probe PRIVATE cxx_std_17)
+target_compile_options(alien_port_probe PRIVATE -Wall -Wextra -Werror)
