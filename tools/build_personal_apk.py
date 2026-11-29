@@ -96,6 +96,8 @@ def main():
     PRIVATE.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=PRIVATE, prefix="stage-") as tmp:
         digest = stage_map(selected, Path(tmp))
+        from collect_preview_materials import stage_materials
+        print("Preview materials:", stage_materials(game.resolve(), selected, Path(tmp), include_models=True), flush=True)
         gradle = shutil.which(args.gradle) or args.gradle
         subprocess.run([gradle, "-p", str(ROOT / "android-app"), "--no-daemon",
                         "-PpersonalAssetsDir=" + tmp, ":app:assembleDebug"], check=True)
@@ -104,6 +106,21 @@ def main():
             actual = hashlib.sha256(z.read("assets/original_map.bsp")).hexdigest()
             if actual != digest:
                 raise SystemExit("APK asset checksum mismatch")
+            for texture in (Path(tmp) / "preview_materials").iterdir():
+                if hashlib.sha256(z.read("assets/preview_materials/" + texture.name)).digest() != hashlib.sha256(texture.read_bytes()).digest():
+                    raise SystemExit("APK texture checksum mismatch")
+            for sound in (Path(tmp) / "preview_audio").glob("*.wav"):
+                if hashlib.sha256(z.read("assets/preview_audio/" + sound.name)).digest() != hashlib.sha256(sound.read_bytes()).digest():
+                    raise SystemExit("APK audio checksum mismatch")
+            actor = Path(tmp) / "preview_actor.bin"
+            if actor.exists() and hashlib.sha256(z.read("assets/preview_actor.bin")).digest() != hashlib.sha256(actor.read_bytes()).digest():
+                raise SystemExit("APK actor checksum mismatch")
+            marine = Path(tmp) / "preview_marine.bin"
+            if marine.exists() and hashlib.sha256(z.read("assets/preview_marine.bin")).digest() != hashlib.sha256(marine.read_bytes()).digest():
+                raise SystemExit("APK marine checksum mismatch")
+            props = Path(tmp) / "preview_props.bin"
+            if props.exists() and hashlib.sha256(z.read("assets/preview_props.bin")).digest() != hashlib.sha256(props.read_bytes()).digest():
+                raise SystemExit("APK prop mesh checksum mismatch")
         output = PRIVATE / "AlienPort-personal.apk"
         shutil.copyfile(apk, output)
         print(f"Original map: {selected.name}\nSHA-256: {digest}\nPrivate APK: {output}")
